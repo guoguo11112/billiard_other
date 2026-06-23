@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>台球颗星解球模拟器 - 动态辅助线新参数</title>
+<style>*{margin:0;padding:0;box-sizing:border-box;user-select:none}body{font-family:'Segoe UI',sans-serif;background:linear-gradient(135deg, #102040, #1f3066);color:#fff;display:flex;flex-direction:column;align-items:center;min-height:100vh;padding:15px 5px}.canvas-wrap{display:flex;justify-content:center}#tableCanvas{border-radius:12px;touch-action:none;display:block}.top-bar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-bottom:10px}.title{font-size:16px;font-weight:bold}.table-type-group{display:flex;gap:8px;flex:1}.table-type-btn{flex:1;padding:8px 0;border-radius:8px;cursor:pointer;font-weight:600;font-size:14px;background:#5b196e;color:#fff;text-align:center}.table-type-btn.active{background:#a569bd}.top-btn-row{display:flex;gap:10px;margin-top:5px;flex-wrap:wrap;align-items:center}.top-btn-row button{flex:1;padding:14px;border-radius:8px;background:linear-gradient(135deg,#e67e22,#d35400);color:#fff;font-weight:bold;font-size:14px;cursor:pointer}.top-btn-row button.reset-btn{background:linear-gradient(135deg,#7f8c8d,#566773)!important}.top-btn-row button.active{background:linear-gradient(135deg,#27ae60,#1e8449)!important}.mode-row{display:flex;gap:10px;margin-top:5px}.mode-row button{flex:1;padding:12px;border-radius:8px;cursor:pointer;font-weight:bold;font-size:14px;background:#34495e;color:#fff}.mode-row button.active{background:#27ae60}.control-card{background:rgba(0,0,0,.25);padding:15px;border-radius:12px;margin-top:10px}.control-card h3{margin-bottom:12px;color:#5dade2}.input-group{display:flex;align-items:center;margin-bottom:10px}.input-group label{width:60px}.input-group select{flex:1;padding:10px 8px;border-radius:6px;background:#fff}.info-panel{background:rgba(0,0,0,.25);padding:12px;border-radius:12px;margin-top:10px}.info-panel h4{color:#f8c471;margin-bottom:8px}.instructions{font-size:13px;opacity:.8;margin-top:10px}.error-message{background:rgba(192,57,43,.15);color:#e74c3c;padding:8px;border-radius:6px;margin-top:8px;display:none}</style>
+</head>
+<body><div style="width:100%;max-width:1310px;margin:0 auto"><div class="top-bar"><div class="title">台球颗星解球模拟器</div><div class="table-type-group"><button class="table-type-btn" id="eightBtn">中式八球</button><button class="table-type-btn" id="snookerBtn">斯诺克</button><button class="table-type-btn" id="nineBtn">美式九球</button></div></div><div class="canvas-wrap"><canvas id="tableCanvas"></canvas></div><div class="top-btn-row"><button id="modeBtn">手动解球</button><button class="reset-btn" id="resetBtn">重置所有</button><button id="assistMoveBtn" style="background:linear-gradient(135deg,#7f8c8d,#566773)">辅助移动</button></div><div class="top-btn-row"><button id="auto1Btn" style="background:linear-gradient(135deg,#2980b9,#1f618d)">1颗星</button><button id="auto2Btn" style="background:linear-gradient(135deg,#2980b9,#1f618d)">2颗星</button><button id="auto3Btn" style="background:linear-gradient(135deg,#2980b9,#1f618d)">3颗星</button></div><div class="mode-row"><button id="starBtn" class="active">颗星模式</button><button id="gridBtn">网格模式</button><button id="hardBtn">难度模式</button></div><div class="control-card"><h3>⚙️ 反弹设置</h3><div class="input-group"><label>最大反弹:</label><select id="maxBounceSel"><option value="2">1次反弹（2次碰库）</option><option value="3">2次反弹（3次碰库）</option><option value="4" selected>3次反弹（4次碰库）</option></select></div></div><div class="info-panel"><h4>📢 关于作者</h4><div id="authorInfo" style="line-height:1.6; font-size:14px;"><div>🎮 抖音账号：<strong>skyudhui</strong></div><div>👤 抖音名：<strong>文军同学天空有点灰啊</strong></div><div>📌 工具说明：此解球模拟器工具所有功能均可免费使用，分享/转载请注明来处，谢谢！</div><div style="margin-top:8px; color:#f1c40f;">⚡ 持续更新更多台球技巧，欢迎关注</div></div><div id="infoText" style="margin-top:10px; font-size:13px; color:#aaa;"></div><div class="error-message" id="errorMessage"></div></div><div class="instructions"><strong>使用说明：</strong><br>1.拖动白球/黄球摆放位置<br>2.点击“1/2/3颗星”依次显示所有可能的解球路径<br>3.解球线遇到目标球周围（2倍半径+1像素）会显示辅助圆，路径截断至交点（保留之前所有反弹点）<br>4.辅助线长度随解球线夹角动态变化（新参数）<br>5.也可手动激活“手动解球”画任意线<br>6.开启“辅助移动”后，球附近会出现圆形手柄，拖动手柄即可移动球（适合手机触摸）<br>7.难度模式：每次点击“难度模式”按钮，母球和目标球会随机出现在台面（自动避免重叠）</div></div>
+
+<script>
+// 配置
+const Config = {
+  eight: { name:'中式八球', W:1310, H:705, CUSHION:30, BOUND:{l:68.5,r:1241.5,t:68.5,b:636.5}, BALL_R:13.5, HIT_R:42, DOT_R:6, tableL:55, tableR:1255, tableT:55, tableB:650, borderW:25,
+    pockets:[[47,47],[655,35],[1263,47],[47,658],[655,670],[1263,658]], pocketR:22, cushionC:'#473d2a', innerC:'#13823f', tableC:'#0e5f2e', pathC:'#6b1414', pathW:2,
+    marks:{topY:40,bottomY:665,leftX:40,rightX:1270,dotR:15,fontSize:22}, hard:{leftX:356,rightX:912,lineLen:166,centerY:352.5}, initCue:{x:355,y:352.5}, initTarget:{x:955,y:352.5} },
+  snooker: { name:'斯诺克', W:1280, H:677, CUSHION:22, BOUND:{l:48.8,r:1231.2,t:48.8,b:628.2}, BALL_R:8.8, HIT_R:28, DOT_R:4, tableL:40, tableR:1240, tableT:40, tableB:637, borderW:18,
+    pockets:[[33,33],[640,25],[1247,33],[33,644],[640,642],[1247,644]], pocketR:14, cushionC:'#473d2a', innerC:'#13823f', tableC:'#0e5f2e', pathC:'#6b1414', pathW:2,
+    marks:{topY:25,bottomY:652,leftX:25,rightX:1255,dotR:12,fontSize:19.5}, hard:{leftX:289,dLeftX:190,rightX:287,lineLen:0,centerY:338.5,dRadius:98}, initCue:{x:287,y:338.5}, initTarget:{x:940,y:338.5} },
+  nine: { name:'美式九球', W:1310, H:710, CUSHION:30, BOUND:{l:68.5,r:1241.5,t:68.5,b:641.5}, BALL_R:13.5, HIT_R:42, DOT_R:6, tableL:55, tableR:1255, tableT:55, tableB:655, borderW:25,
+    pockets:[[47,47],[655,30],[1263,47],[47,663],[655,680],[1263,663]], pocketR:24, cushionC:'#26221b', innerC:'#275e9c', tableC:'#1b416b', pathC:'#6b1414', pathW:2,
+    marks:{topY:40,bottomY:665,leftX:40,rightX:1270,dotR:15,fontSize:22}, hard:{leftX:356,rightX:955,lineLen:123,centerY:355}, initCue:{x:356,y:355}, initTarget:{x:955,y:355} }
+};
+const colors = { cue:'#fff', target:'#f1c40f' };
+
+// 工具函数
+const Utils = {
+  clampBall(b, bound){ b.x=Math.max(bound.l,Math.min(bound.r,b.x)); b.y=Math.max(bound.t,Math.min(bound.b,b.y)); },
+  isInBall(p,b,r){ return Math.hypot(p.x-b.x,p.y-b.y)<r; },
+  showError(msg){ let e=document.getElementById('errorMessage'); e.textContent=msg; e.style.display='block'; },
+  hideError(){ document.getElementById('errorMessage').style.display='none'; },
+  segmentIntersectsCircle(p1, p2, c, r){
+    const dx=p2.x-p1.x, dy=p2.y-p1.y, fx=p1.x-c.x, fy=p1.y-c.y;
+    const a=dx*dx+dy*dy; if(a===0) return Math.hypot(p1.x-c.x,p1.y-c.y)<r;
+    const b=2*(fx*dx+fy*dy), c_=fx*fx+fy*fy-r*r;
+    let delta=b*b-4*a*c_; if(delta<0) return false;
+    delta=Math.sqrt(delta);
+    const t1=(-b-delta)/(2*a), t2=(-b+delta)/(2*a);
+    return (t1>=0&&t1<=1)||(t2>=0&&t2<=1);
+  },
+  randomPosInBounds(bound, otherPos, ballR, tryLimit=500){
+    let x, y, ok;
+    for(let i=0;i<tryLimit;i++){
+      x = bound.l + Math.random() * (bound.r - bound.l);
+      y = bound.t + Math.random() * (bound.b - bound.t);
+      if(!otherPos) return {x,y};
+      const dist = Math.hypot(x-otherPos.x, y-otherPos.y);
+      if(dist >= 2*ballR + 1) return {x,y};
+    }
+    return {x: (bound.l+bound.r)/2, y: (bound.t+bound.b)/2};
+  }
+};
+
+// 状态
+const State = {
+  currentTable:'eight', cfg:Config.eight, maxBounce:4, currentMode:'star', aimMode:false,
+  cueBall:{...Config.eight.initCue, color:colors.cue}, targetBall:{...Config.eight.initTarget, color:colors.target},
+  path:[], contactPoints:[], lastAimPoint:null, dragging:false, dragBall:null, aimAdjust:false,
+  paths1:[], idx1:0, paths2:[], idx2:0, paths3:[], idx3:0,
+  assistMoveEnabled:false,
+  assistMoveWasOnBeforeAim:false,
+  cueMoveAngle: null,
+  targetMoveAngle: null
+};
+
+// 物理引擎
+const Physics = {
+  calcPath(curr,dx,dy,maxB,path,contact){
+    const B=State.cfg.BOUND, eps=0.001; let bounce=0;
+    while(bounce<maxB){
+      let hits=[];
+      if(dx>eps) hits.push({t:(B.r-curr.x)/dx,type:'r',x:B.r,y:curr.y+dy*((B.r-curr.x)/dx)});
+      if(dx<-eps) hits.push({t:(B.l-curr.x)/dx,type:'l',x:B.l,y:curr.y+dy*((B.l-curr.x)/dx)});
+      if(dy>eps) hits.push({t:(B.b-curr.y)/dy,type:'b',y:B.b,x:curr.x+dx*((B.b-curr.y)/dy)});
+      if(dy<-eps) hits.push({t:(B.t-curr.y)/dy,type:'t',y:B.t,x:curr.x+dx*((B.t-curr.y)/dy)});
+      hits=hits.filter(i=>i.t>0.1).sort((a,b)=>a.t-b.t);
+      if(!hits.length) break;
+      const hit=hits[0]; path.push(hit); contact.push(hit); bounce++;
+      dx = (hit.type==='l'||hit.type==='r')?-dx:dx;
+      dy = (hit.type==='t'||hit.type==='b')?-dy:dy; curr=hit;
+    }
+  },
+  calcAimPath(aimX,aimY){
+    Utils.hideError(); const {cueBall,maxBounce}=State;
+    let dx=aimX-cueBall.x, dy=aimY-cueBall.y, len=Math.hypot(dx,dy);
+    if(len<0.1){ Utils.showError('请点击白球外区域'); return; }
+    dx/=len; dy/=len; State.path=[{x:cueBall.x,y:cueBall.y}]; State.contactPoints=[];
+    this.calcPath({...cueBall},dx,dy,maxBounce,State.path,State.contactPoints);
+    State.lastAimPoint={x:aimX,y:aimY}; Renderer.updateInfo(); Renderer.draw();
+  }
+};
+
+// 路径生成器
+const PathGenerator = {
+  getBound(){ return State.cfg.BOUND; },
+  getEdges(){
+    const b=this.getBound();
+    return [
+      { name:'上边', type:'top', val:b.t, axis:'y', isVertical:false },
+      { name:'右边', type:'right', val:b.r, axis:'x', isVertical:true },
+      { name:'下边', type:'bottom', val:b.b, axis:'y', isVertical:false },
+      { name:'左边', type:'left', val:b.l, axis:'x', isVertical:true }
+    ];
+  },
+  isPathClear(p1,p2,target){ const r=27.5; return !Utils.segmentIntersectsCircle(p1,p2,target,r); },
+  generate1Star(){
+    const P=State.cueBall, Q=State.targetBall, bound=this.getBound(), edges=this.getEdges(), paths=[];
+    for(let e of edges){
+      let mirror;
+      if(e.type==='top') mirror={ x:Q.x, y:2*bound.t - Q.y };
+      else if(e.type==='bottom') mirror={ x:Q.x, y:2*bound.b - Q.y };
+      else if(e.type==='left') mirror={ x:2*bound.l - Q.x, y:Q.y };
+      else mirror={ x:2*bound.r - Q.x, y:Q.y };
+      let hit;
+      if(e.isVertical){
+        const x=e.val, t=(x-P.x)/(mirror.x-P.x);
+        if(t<0||t>1) continue;
+        hit={ x:x, y:P.y+t*(mirror.y-P.y) };
+        if(hit.y<bound.t||hit.y>bound.b) continue;
+      } else {
+        const y=e.val, t=(y-P.y)/(mirror.y-P.y);
+        if(t<0||t>1) continue;
+        hit={ x:P.x+t*(mirror.x-P.x), y:y };
+        if(hit.x<bound.l||hit.x>bound.r) continue;
+      }
+      if(!this.isPathClear(P,hit,Q)) continue;
+      paths.push({ description:`${e.name} 一库`, hitPoint:hit });
+    }
+    return paths;
+  },
+  generate2Star(){
+    const P=State.cueBall, Q=State.targetBall, bound=this.getBound(), edges=this.getEdges(), paths=[];
+    for(let e1 of edges){
+      let cand = (e1.type==='top'||e1.type==='bottom')?[edges[1],edges[3]]:[edges[0],edges[2]];
+      for(let e2 of cand){
+        let mirror={ x:Q.x, y:Q.y };
+        if(e2.type==='top') mirror={ x:mirror.x, y:2*bound.t - mirror.y };
+        else if(e2.type==='bottom') mirror={ x:mirror.x, y:2*bound.b - mirror.y };
+        else if(e2.type==='left') mirror={ x:2*bound.l - mirror.x, y:mirror.y };
+        else mirror={ x:2*bound.r - mirror.x, y:mirror.y };
+        if(e1.type==='top') mirror={ x:mirror.x, y:2*bound.t - mirror.y };
+        else if(e1.type==='bottom') mirror={ x:mirror.x, y:2*bound.b - mirror.y };
+        else if(e1.type==='left') mirror={ x:2*bound.l - mirror.x, y:mirror.y };
+        else mirror={ x:2*bound.r - mirror.x, y:mirror.y };
+        let hit;
+        if(e1.isVertical){
+          const x=e1.val, t=(x-P.x)/(mirror.x-P.x);
+          if(t<0||t>1) continue;
+          hit={ x:x, y:P.y+t*(mirror.y-P.y) };
+          if(hit.y<bound.t||hit.y>bound.b) continue;
+        } else {
+          const y=e1.val, t=(y-P.y)/(mirror.y-P.y);
+          if(t<0||t>1) continue;
+          hit={ x:P.x+t*(mirror.x-P.x), y:y };
+          if(hit.x<bound.l||hit.x>bound.r) continue;
+        }
+        if(!this.isPathClear(P,hit,Q)) continue;
+        paths.push({ description:`${e1.name} → ${e2.name} 两库`, hitPoint:hit });
+      }
+    }
+    return paths;
+  },
+  generate3Star(){
+    const P=State.cueBall, Q=State.targetBall, bound=this.getBound(), edges=this.getEdges(), paths=[];
+    for(let e1 of edges){
+      let cand = (e1.type==='top'||e1.type==='bottom')?[edges[1],edges[3]]:[edges[0],edges[2]];
+      let third;
+      if(e1.type==='top') third=edges[2];
+      else if(e1.type==='bottom') third=edges[0];
+      else if(e1.type==='left') third=edges[1];
+      else third=edges[3];
+      for(let e2 of cand){
+        let mirror={ x:Q.x, y:Q.y };
+        if(third.type==='top') mirror={ x:mirror.x, y:2*bound.t - mirror.y };
+        else if(third.type==='bottom') mirror={ x:mirror.x, y:2*bound.b - mirror.y };
+        else if(third.type==='left') mirror={ x:2*bound.l - mirror.x, y:mirror.y };
+        else mirror={ x:2*bound.r - mirror.x, y:mirror.y };
+        if(e2.type==='top') mirror={ x:mirror.x, y:2*bound.t - mirror.y };
+        else if(e2.type==='bottom') mirror={ x:mirror.x, y:2*bound.b - mirror.y };
+        else if(e2.type==='left') mirror={ x:2*bound.l - mirror.x, y:mirror.y };
+        else mirror={ x:2*bound.r - mirror.x, y:mirror.y };
+        if(e1.type==='top') mirror={ x:mirror.x, y:2*bound.t - mirror.y };
+        else if(e1.type==='bottom') mirror={ x:mirror.x, y:2*bound.b - mirror.y };
+        else if(e1.type==='left') mirror={ x:2*bound.l - mirror.x, y:mirror.y };
+        else mirror={ x:2*bound.r - mirror.x, y:mirror.y };
+        let hit;
+        if(e1.isVertical){
+          const x=e1.val, t=(x-P.x)/(mirror.x-P.x);
+          if(t<0||t>1) continue;
+          hit={ x:x, y:P.y+t*(mirror.y-P.y) };
+          if(hit.y<bound.t||hit.y>bound.b) continue;
+        } else {
+          const y=e1.val, t=(y-P.y)/(mirror.y-P.y);
+          if(t<0||t>1) continue;
+          hit={ x:P.x+t*(mirror.x-P.x), y:y };
+          if(hit.x<bound.l||hit.x>bound.r) continue;
+        }
+        if(!this.isPathClear(P,hit,Q)) continue;
+        paths.push({ description:`${e1.name} → ${e2.name} → ${third.name} 三库`, hitPoint:hit });
+      }
+    }
+    return paths;
+  }
+};
+
+// 自动解算
+const AutoSolver = {
+  showNextPath(starCount){
+    if(State.assistMoveEnabled){
+      State.assistMoveEnabled = false;
+      const btn = document.getElementById('assistMoveBtn');
+      btn.style.background = 'linear-gradient(135deg,#7f8c8d,#566773)';
+      btn.textContent = '辅助移动';
+      Renderer.draw();
+    }
+    let paths, idxVar;
+    if(starCount===1){ paths=State.paths1; idxVar='idx1'; }
+    else if(starCount===2){ paths=State.paths2; idxVar='idx2'; }
+    else { paths=State.paths3; idxVar='idx3'; }
+    if(starCount===1) State.paths1 = PathGenerator.generate1Star();
+    else if(starCount===2) State.paths2 = PathGenerator.generate2Star();
+    else State.paths3 = PathGenerator.generate3Star();
+    paths = (starCount===1)?State.paths1:(starCount===2?State.paths2:State.paths3);
+    if(paths.length===0){ Utils.showError(`当前球位没有有效的${starCount}颗星解球路径`); return; }
+    let idx = State[idxVar];
+    if(idx>=paths.length) idx=0;
+    const path=paths[idx];
+    const oldMax=State.maxBounce;
+    State.maxBounce=starCount+1;
+    Physics.calcAimPath(path.hitPoint.x, path.hitPoint.y);
+    State.maxBounce=oldMax;
+    document.getElementById('infoText').innerHTML = `${starCount}颗星: ${path.description} | 击打点 (${path.hitPoint.x.toFixed(1)}, ${path.hitPoint.y.toFixed(1)})`;
+    Utils.hideError();
+    State[idxVar] = (idx+1)%paths.length;
+  },
+  solve1(){ this.showNextPath(1); },
+  solve2(){ this.showNextPath(2); },
+  solve3(){ this.showNextPath(3); }
+};
+
+function getAngleForBall(ballCenter){
+  const midX = 655;
+  return ballCenter.x <= midX ? 0 : 180;
+}
+
+const AssistMove = {
+  getMoveCircleCenter(ballCenter, angleDeg){
+    const rad = angleDeg * Math.PI / 180;
+    const dist = 150;
+    return {
+      x: ballCenter.x + Math.cos(rad) * dist,
+      y: ballCenter.y + Math.sin(rad) * dist
+    };
+  },
+  getTangents(c1, r1, c2, r2){
+    const dx = c2.x - c1.x, dy = c2.y - c1.y;
+    const d = Math.hypot(dx,dy);
+    if(d===0) return [];
+    const angle = Math.atan2(dy, dx);
+    const dr = r1 - r2;
+    const ang1 = Math.acos((r1 - r2) / d);
+    const points = [];
+    const t1 = angle + ang1;
+    const t2 = angle - ang1;
+    points.push({
+      p1: { x: c1.x + r1 * Math.cos(t1), y: c1.y + r1 * Math.sin(t1) },
+      p2: { x: c2.x + r2 * Math.cos(t1), y: c2.y + r2 * Math.sin(t1) }
+    });
+    points.push({
+      p1: { x: c1.x + r1 * Math.cos(t2), y: c1.y + r1 * Math.sin(t2) },
+      p2: { x: c2.x + r2 * Math.cos(t2), y: c2.y + r2 * Math.sin(t2) }
+    });
+    return points;
+  }
+};
+
+// 渲染器
+const Renderer = {
+  canvas:document.getElementById('tableCanvas'), ctx:null,
+  init(){ this.ctx=this.canvas.getContext('2d'); },
+  // 沿整条路径寻找第一个与目标球周围圆（半径 2R+1）相交的线段
+  getFirstIntersection(){
+    if(!State.path.length) return null;
+    const points = State.path;
+    const C = State.targetBall;
+    const R = State.cfg.BALL_R;
+    const triggerRadius = 2 * R + 1;
+    for(let i = 0; i < points.length - 1; i++){
+      const A = points[i];
+      const B = points[i+1];
+      const Vx = B.x - A.x;
+      const Vy = B.y - A.y;
+      const Ax = A.x - C.x;
+      const Ay = A.y - C.y;
+      const a = Vx*Vx + Vy*Vy;
+      if(a < 1e-6) continue;
+      const b = 2 * (Vx*Ax + Vy*Ay);
+      const c = Ax*Ax + Ay*Ay - triggerRadius*triggerRadius;
+      const delta = b*b - 4*a*c;
+      if(delta < 0) continue;
+      const sqrtDelta = Math.sqrt(delta);
+      let t1 = (-b - sqrtDelta) / (2*a);
+      let t2 = (-b + sqrtDelta) / (2*a);
+      let t = null;
+      if(t1 >= 0 && t1 <= 1) t = t1;
+      else if(t2 >= 0 && t2 <= 1) t = t2;
+      if(t !== null){
+        const Px = A.x + t * Vx;
+        const Py = A.y + t * Vy;
+        const lenSeg = Math.hypot(Vx, Vy);
+        if(lenSeg > 0){
+          return {
+            point: { x: Px, y: Py },
+            segmentDir: { dx: Vx / lenSeg, dy: Vy / lenSeg },
+            segmentIndex: i
+          };
+        } else {
+          return { point: { x: Px, y: Py }, segmentDir: { dx: 1, dy: 0 }, segmentIndex: i };
+        }
+      }
+    }
+    return null;
+  },
+  // 构建截断路径
+  getClippedPath(){
+    const inter = this.getFirstIntersection();
+    if(!inter) return State.path;
+    const points = State.path;
+    const idx = inter.segmentIndex;
+    const clipped = [];
+    for(let i = 0; i <= idx; i++) clipped.push(points[i]);
+    clipped.push(inter.point);
+    return clipped;
+  },
+  getClippedContacts(){
+    const inter = this.getFirstIntersection();
+    if(!inter) return State.contactPoints;
+    const points = State.path;
+    const idx = inter.segmentIndex;
+    const clippedContacts = [];
+    for(let cp of State.contactPoints){
+      let pos = -1;
+      for(let i = 0; i < points.length; i++){
+        if(Math.hypot(points[i].x - cp.x, points[i].y - cp.y) < 0.1){
+          pos = i;
+          break;
+        }
+      }
+      if(pos !== -1 && pos <= idx) clippedContacts.push(cp);
+    }
+    return clippedContacts;
+  },
+  drawAuxiliaryForPath(){
+    const inter = this.getFirstIntersection();
+    if(!inter) return;
+    const P = inter.point;
+    const stdDir = inter.segmentDir;
+    const C = State.targetBall;
+    const R = State.cfg.BALL_R;
+    // 半透明圆
+    this.ctx.beginPath();
+    this.ctx.arc(P.x, P.y, R, 0, Math.PI*2);
+    this.ctx.fillStyle = `rgba(255, 255, 255, 0.3)`;
+    this.ctx.fill();
+    this.ctx.strokeStyle = `rgba(255,255,255,0.6)`;
+    this.ctx.lineWidth = 1;
+    this.ctx.stroke();
+    // 计算标准方向与 P->C 的夹角
+    const v2x = C.x - P.x;
+    const v2y = C.y - P.y;
+    const len2 = Math.hypot(v2x, v2y);
+    if(len2 < 0.01) return;
+    const dot = stdDir.dx * v2x + stdDir.dy * v2y;
+    const cross = stdDir.dx * v2y - stdDir.dy * v2x;
+    let angleRad = Math.atan2(cross, dot);
+    let angleDeg = angleRad * 180 / Math.PI;
+    let absAngle = Math.abs(angleDeg);
+    if(absAngle > 90) absAngle = 90;
+    // 新参数：
+    // 淡黄线长度：|θ|=0 → 330，|θ|=90 → 12
+    let yellowLen = 330 - (absAngle / 90) * (330 - 12);
+    // 白线长度：|θ|=0 → 0（不画），|θ|=90 → 280
+    let whiteLen = (absAngle / 90) * 280;
+    // 淡黄线方向：从目标球圆心沿 P->C 方向
+    const dirX = v2x / len2;
+    const dirY = v2y / len2;
+    const yellowEndX = C.x + dirX * yellowLen;
+    const yellowEndY = C.y + dirY * yellowLen;
+    this.ctx.beginPath();
+    this.ctx.moveTo(C.x, C.y);
+    this.ctx.lineTo(yellowEndX, yellowEndY);
+    this.ctx.strokeStyle = '#fff5b0';
+    this.ctx.lineWidth = 2;
+    this.ctx.stroke();
+    // 白线：垂直 v2，方向根据夹角正负决定
+    if(whiteLen > 0.1){
+      const perpX = -v2y / len2;
+      const perpY = v2x / len2;
+      let direction = 1;
+      if(angleDeg > 0 && angleDeg <= 90) direction = -1;
+      else if(angleDeg < 0 && angleDeg >= -90) direction = 1;
+      else direction = 0;
+      if(direction !== 0){
+        const whiteEndX = P.x + perpX * whiteLen * direction;
+        const whiteEndY = P.y + perpY * whiteLen * direction;
+        this.ctx.beginPath();
+        this.ctx.moveTo(P.x, P.y);
+        this.ctx.lineTo(whiteEndX, whiteEndY);
+        this.ctx.strokeStyle = '#ffffff';
+        this.ctx.lineWidth = 2;
+        this.ctx.stroke();
+      }
+    }
+  },
+  draw(){
+    try{
+      this.ctx.clearRect(0,0,this.canvas.width,this.canvas.height);
+      const cfg=State.cfg;
+      this.ctx.fillStyle=cfg.tableC; this.ctx.fillRect(0,0,cfg.W,cfg.H);
+      this.ctx.fillStyle=cfg.cushionC;
+      this.ctx.fillRect(0,0,cfg.W,cfg.CUSHION);
+      this.ctx.fillRect(0,cfg.H-cfg.CUSHION,cfg.W,cfg.CUSHION);
+      this.ctx.fillRect(0,0,cfg.CUSHION,cfg.H);
+      this.ctx.fillRect(cfg.W-cfg.CUSHION,0,cfg.CUSHION,cfg.H);
+      this.drawInnerBorder(cfg);
+      this.ctx.fillStyle='#000';
+      cfg.pockets.forEach(p=>{ this.ctx.beginPath(); this.ctx.arc(p[0],p[1],cfg.pocketR,0,Math.PI*2); this.ctx.fill(); });
+      if(State.currentMode!=='hard'){
+        const L=cfg.tableL,R=cfg.tableR,T=cfg.tableT,B=cfg.tableB;
+        const stepX=(R-L)/8, stepY=(B-T)/4;
+        this.ctx.save(); this.ctx.setLineDash([6,6]); this.ctx.lineWidth=1.2;
+        for(let i=1;i<=7;i++){ let x=L+i*stepX; this.ctx.strokeStyle='rgba(255,255,255,.22)'; this.ctx.beginPath(); this.ctx.moveTo(x,T); this.ctx.lineTo(x,B); this.ctx.stroke(); }
+        for(let i=1;i<=3;i++){ let y=T+i*stepY; this.ctx.strokeStyle='rgba(255,255,255,.22)'; this.ctx.beginPath(); this.ctx.moveTo(L,y); this.ctx.lineTo(R,y); this.ctx.stroke(); }
+        if(State.currentMode==='grid'){
+          this.ctx.setLineDash([]); const dotR=cfg.DOT_R;
+          for(let i=0;i<=8;i++){ let x=L+i*stepX; this.ctx.fillStyle='rgba(255,255,255,.7)'; this.ctx.beginPath(); this.ctx.arc(x,T,dotR,0,Math.PI*2); this.ctx.fill(); this.ctx.beginPath(); this.ctx.arc(x,B,dotR,0,Math.PI*2); this.ctx.fill(); }
+          for(let i=1;i<=3;i++){ let y=T+i*stepY; this.ctx.beginPath(); this.ctx.arc(R,y,dotR,0,Math.PI*2); this.ctx.fill(); this.ctx.beginPath(); this.ctx.arc(L,y,dotR,0,Math.PI*2); this.ctx.fill(); }
+        } else if(State.currentMode==='star'){
+          this.drawMarks(cfg, L,R,T,B,stepX,stepY);
+        }
+        this.ctx.restore();
+      } else this.drawHardMode(cfg);
+      if(State.assistMoveEnabled){
+        const ballR = cfg.BALL_R;
+        const moveR = 40;
+        const cueAngle = (State.cueMoveAngle !== null) ? State.cueMoveAngle : getAngleForBall(State.cueBall);
+        const cueCenter = { x: State.cueBall.x, y: State.cueBall.y };
+        const cueMoveCenter = AssistMove.getMoveCircleCenter(cueCenter, cueAngle);
+        const cueTangents = AssistMove.getTangents(cueCenter, ballR, cueMoveCenter, moveR);
+        this.ctx.beginPath(); this.ctx.lineWidth=3; this.ctx.strokeStyle='rgba(200,200,200,0.8)';
+        for(let t of cueTangents){
+          this.ctx.beginPath(); this.ctx.moveTo(t.p1.x, t.p1.y); this.ctx.lineTo(t.p2.x, t.p2.y); this.ctx.stroke();
+        }
+        this.ctx.beginPath(); this.ctx.arc(cueMoveCenter.x, cueMoveCenter.y, moveR, 0, Math.PI*2);
+        this.ctx.fillStyle = 'rgba(255,255,255,0.3)'; this.ctx.fill();
+        this.ctx.strokeStyle='#444'; this.ctx.lineWidth=4; this.ctx.stroke();
+        const targetAngle = (State.targetMoveAngle !== null) ? State.targetMoveAngle : getAngleForBall(State.targetBall);
+        const targetCenter = { x: State.targetBall.x, y: State.targetBall.y };
+        const targetMoveCenter = AssistMove.getMoveCircleCenter(targetCenter, targetAngle);
+        const targetTangents = AssistMove.getTangents(targetCenter, ballR, targetMoveCenter, moveR);
+        this.ctx.beginPath(); this.ctx.lineWidth=3; this.ctx.strokeStyle='rgba(200,200,200,0.8)';
+        for(let t of targetTangents){
+          this.ctx.beginPath(); this.ctx.moveTo(t.p1.x, t.p1.y); this.ctx.lineTo(t.p2.x, t.p2.y); this.ctx.stroke();
+        }
+        this.ctx.beginPath(); this.ctx.arc(targetMoveCenter.x, targetMoveCenter.y, moveR, 0, Math.PI*2);
+        this.ctx.fillStyle = 'rgba(241,196,15,0.3)'; this.ctx.fill();
+        this.ctx.strokeStyle='#444'; this.ctx.lineWidth=4; this.ctx.stroke();
+      }
+      // 绘制截断路径
+      const clippedPath = this.getClippedPath();
+      const clippedContacts = this.getClippedContacts();
+      if(clippedPath.length >= 2){
+        const s = clippedPath[0];
+        const e = clippedPath[clippedPath.length-1];
+        this.ctx.setLineDash([]);
+        this.ctx.beginPath(); this.ctx.lineWidth=9; this.ctx.strokeStyle='rgba(192,57,43,.25)';
+        this.ctx.moveTo(s.x,s.y);
+        for(let i=1;i<clippedPath.length;i++) this.ctx.lineTo(clippedPath[i].x, clippedPath[i].y);
+        this.ctx.stroke();
+        this.ctx.beginPath(); this.ctx.lineWidth=cfg.pathW; this.ctx.strokeStyle=cfg.pathC;
+        this.ctx.moveTo(s.x,s.y);
+        for(let i=1;i<clippedPath.length;i++) this.ctx.lineTo(clippedPath[i].x, clippedPath[i].y);
+        this.ctx.stroke();
+        clippedContacts.forEach((p,i)=>{
+          this.ctx.beginPath(); this.ctx.arc(p.x,p.y,cfg.BALL_R,0,Math.PI*2);
+          this.ctx.strokeStyle='#6b1414'; this.ctx.stroke();
+          this.ctx.beginPath(); this.ctx.arc(p.x,p.y,6,0,Math.PI*2);
+          this.ctx.fillStyle='#6b1414'; this.ctx.fill();
+          this.ctx.fillStyle='#fff'; this.ctx.font='bold 12px Arial';
+          this.ctx.fillText(i+1,p.x,p.y+4.5);
+        });
+      }
+      this.drawAuxiliaryForPath();
+      [State.cueBall,State.targetBall].forEach(ball=>{ this.ctx.beginPath(); this.ctx.arc(ball.x,ball.y,cfg.BALL_R,0,Math.PI*2); this.ctx.fillStyle=ball.color; this.ctx.fill(); this.ctx.strokeStyle=State.dragBall===ball?'#c0392b':'rgba(0,0,0,.15)'; this.ctx.lineWidth=State.dragBall===ball?3:1.5; this.ctx.stroke(); });
+    }catch(e){ console.error(e); Utils.showError('绘图出错'); }
+  },
+  drawInnerBorder(cfg){
+    const ctx=this.ctx, bw=cfg.borderW, outerT=cfg.CUSHION, outerB=cfg.H-cfg.CUSHION, outerL=cfg.CUSHION, outerR=cfg.W-cfg.CUSHION;
+    const innerT=outerT+bw, innerB=outerB-bw, innerL=outerL+bw, innerR=outerR-bw;
+    const off45=bw, off72=bw/Math.tan(72*Math.PI/180);
+    ctx.fillStyle=cfg.innerC;
+    let seg;
+    if(cfg.name==='中式八球') seg={ tL:{s:57,e:634}, tR:{s:676,e:1253}, bL:{s:57,e:634}, bR:{s:676,e:1253}, lV:{s:57,e:648}, rV:{s:57,e:648} };
+    else if(cfg.name==='斯诺克') seg={ tL:{s:42,e:626}, tR:{s:654,e:1240}, bL:{s:42,e:626}, bR:{s:654,e:1240}, lV:{s:42,e:635}, rV:{s:42,e:635} };
+    else seg={ tL:{s:62,e:631}, tR:{s:679,e:1248}, bL:{s:62,e:631}, bR:{s:679,e:1248}, lV:{s:62,e:648}, rV:{s:62,e:648} };
+    let s=seg.tL.s, e=seg.tL.e;
+    ctx.beginPath(); ctx.moveTo(s,outerT); ctx.lineTo(e,outerT); ctx.lineTo(e-off72,innerT); ctx.lineTo(s+off45,innerT); ctx.fill();
+    s=seg.tR.s; e=seg.tR.e;
+    ctx.beginPath(); ctx.moveTo(s,outerT); ctx.lineTo(e,outerT); ctx.lineTo(e-off45,innerT); ctx.lineTo(s+off72,innerT); ctx.fill();
+    s=seg.bL.s; e=seg.bL.e;
+    ctx.beginPath(); ctx.moveTo(s,outerB); ctx.lineTo(e,outerB); ctx.lineTo(e-off72,innerB); ctx.lineTo(s+off45,innerB); ctx.fill();
+    s=seg.bR.s; e=seg.bR.e;
+    ctx.beginPath(); ctx.moveTo(s,outerB); ctx.lineTo(e,outerB); ctx.lineTo(e-off45,innerB); ctx.lineTo(s+off72,innerB); ctx.fill();
+    s=seg.lV.s; e=seg.lV.e;
+    ctx.beginPath(); ctx.moveTo(outerL,s); ctx.lineTo(outerL,e); ctx.lineTo(innerL,e-off45); ctx.lineTo(innerL,s+off45); ctx.fill();
+    s=seg.rV.s; e=seg.rV.e;
+    ctx.beginPath(); ctx.moveTo(outerR,s); ctx.lineTo(outerR,e); ctx.lineTo(innerR,e-off45); ctx.lineTo(innerR,s+off45); ctx.fill();
+  },
+  drawMarks(cfg,L,R,T,B,stepX,stepY){
+    const ctx=this.ctx;
+    const nf=[0,1,2,3,4,5,6,7,8], nh=[1,1.5,2,2.5,3,3.5,4,4.5,5], sn=[6,7,8];
+    const cl=State.cueBall.x<State.targetBall.x, my=(T+B)/2, til=State.targetBall.y>my;
+    let tl=til?nf:nh, bl=til?nh:nf;
+    if(!cl){} else { tl=[...tl].reverse(); bl=[...bl].reverse(); }
+    const sl=til?[...sn].reverse():sn;
+    ctx.font=`bold ${cfg.marks.fontSize}px Arial`; ctx.textAlign='center'; ctx.textBaseline='middle';
+    const dotR=cfg.marks.dotR, topY=cfg.marks.topY, bottomY=cfg.marks.bottomY, leftX=cfg.marks.leftX, rightX=cfg.marks.rightX;
+    const drawDot=(x,y,r)=>{ ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fillStyle='#fff'; ctx.fill(); };
+    for(let i=0;i<=8;i++){ let x=i===0?leftX:i===8?rightX:L+i*stepX; drawDot(x,topY,dotR); ctx.fillStyle='#222'; ctx.fillText(tl[i],x,topY); }
+    for(let i=0;i<=8;i++){ let x=i===0?leftX:i===8?rightX:L+i*stepX; drawDot(x,bottomY,dotR); ctx.fillStyle='#222'; ctx.fillText(bl[i],x,bottomY); }
+    const leftY=[T+stepY,T+2*stepY,T+3*stepY];
+    if(cl) for(let i=0;i<3;i++){ let y=leftY[i]; drawDot(leftX,y,dotR); ctx.save(); ctx.translate(leftX,y); ctx.rotate(-Math.PI/2); ctx.fillStyle='#222'; ctx.fillText(sl[i],0,0); ctx.restore(); }
+    else for(let i=0;i<3;i++){ let y=leftY[i]; drawDot(rightX,y,dotR); ctx.save(); ctx.translate(rightX,y); ctx.rotate(Math.PI/2); ctx.fillStyle='#222'; ctx.fillText(sl[i],0,0); ctx.restore(); }
+  },
+  drawHardMode(cfg){
+    const x=this.ctx; x.save(); x.setLineDash([]); x.lineWidth=1.5; x.strokeStyle='#fff';
+    if(cfg.name==='斯诺克'){
+      const leftX=cfg.hard.leftX, dLeftX=cfg.hard.dLeftX, topY=cfg.tableT, bottomY=cfg.tableB;
+      x.beginPath(); x.moveTo(leftX,topY); x.lineTo(leftX,bottomY); x.stroke();
+      const cy=cfg.hard.centerY, r=cfg.hard.dRadius, cx=dLeftX+r;
+      x.beginPath(); x.arc(cx,cy,r,Math.PI/2,3*Math.PI/2); x.stroke();
+      x.fillStyle = '#fff';
+      [[288,240.5],[288,338.5],[288,436.5],[640,338.5],[939.5,338.5],[1131,338.5]].forEach(p=>{ x.beginPath(); x.arc(p[0],p[1],1,0,Math.PI*2); x.fill(); });
+    } else {
+      const leftX=cfg.hard.leftX, topY=cfg.tableT, bottomY=cfg.tableB;
+      x.beginPath(); x.moveTo(leftX,topY); x.lineTo(leftX,bottomY); x.stroke();
+      const cy=cfg.hard.centerY, rightStart=cfg.hard.rightX, rightEnd=rightStart+cfg.hard.lineLen;
+      x.beginPath(); x.moveTo(rightStart,cy); x.lineTo(rightEnd,cy); x.stroke();
+      if(cfg.name==='中式八球'){
+        x.beginPath(); x.moveTo(351,cy); x.lineTo(361,cy); x.stroke();
+        x.beginPath(); x.moveTo(955,cy-15); x.lineTo(955,cy+15); x.stroke();
+        x.beginPath(); x.moveTo(1070,cy-5); x.lineTo(1070,cy+5); x.stroke();
+      } else if(cfg.name==='美式九球'){
+        x.beginPath(); x.moveTo(354,cy); x.lineTo(358,cy); x.stroke();
+        x.beginPath(); x.moveTo(955,cy-15); x.lineTo(955,cy+15); x.stroke();
+        x.beginPath(); x.moveTo(55,253); x.lineTo(leftX,253); x.stroke();
+        x.beginPath(); x.moveTo(55,452); x.lineTo(leftX,452); x.stroke();
+      }
+    }
+    x.restore();
+  },
+  updateInfo(){
+    document.getElementById('infoText').innerHTML = `选择档位：${State.maxBounce-1}次反弹<br>实际碰库：${State.contactPoints.length}次<br>路径段数：${State.path.length-1}段`;
+  },
+  initCanvasSize(){ let cfg=State.cfg; this.canvas.width=cfg.W; this.canvas.height=cfg.H; this.canvas.style.width='100%'; this.canvas.style.height='auto'; }
+};
+
+// 交互 (保持不变)
+const Interaction = {
+  getPos(e){
+    const r=Renderer.canvas.getBoundingClientRect(), t=e.touches?e.touches[0]:e;
+    const sx=State.cfg.W/r.width, sy=State.cfg.H/r.height;
+    return { x:(t.clientX-r.left)*sx, y:(t.clientY-r.top)*sy };
+  },
+  onDown(e){
+    e.preventDefault(); const pos=this.getPos(e), cfg=State.cfg;
+    if(State.aimMode){ State.aimAdjust=true; Physics.calcAimPath(pos.x,pos.y); return; }
+    if(State.assistMoveEnabled){
+      const moveR = 40;
+      for(let ball of [State.cueBall, State.targetBall]){
+        const angle = (ball === State.cueBall) ? State.cueMoveAngle : State.targetMoveAngle;
+        const curAngle = (angle !== null) ? angle : getAngleForBall(ball);
+        const moveCenter = AssistMove.getMoveCircleCenter(ball, curAngle);
+        if(Utils.isInBall(pos, moveCenter, moveR)){
+          State.dragBall = ball;
+          State.dragging = true;
+          State.dragMoveCircle = true;
+          State.dragStartPos = { x: pos.x, y: pos.y };
+          State.dragStartBall = { x: ball.x, y: ball.y };
+          return;
+        }
+      }
+    }
+    State.dragBall=Utils.isInBall(pos,State.cueBall,cfg.HIT_R)?State.cueBall:(Utils.isInBall(pos,State.targetBall,cfg.HIT_R)?State.targetBall:null);
+    State.dragging=!!State.dragBall;
+    if(State.dragBall){
+      State.dragMoveCircle = false;
+      if(State.dragBall === State.cueBall){
+        State.cueMoveAngle = getAngleForBall(State.cueBall);
+      } else {
+        State.targetMoveAngle = getAngleForBall(State.targetBall);
+      }
+    }
+    Renderer.draw();
+  },
+  onMove(e){
+    e.preventDefault(); const pos=this.getPos(e);
+    if(State.dragging && State.dragBall){
+      if(State.dragMoveCircle){
+        const dx = pos.x - State.dragStartPos.x;
+        const dy = pos.y - State.dragStartPos.y;
+        let newX = State.dragStartBall.x + dx;
+        let newY = State.dragStartBall.y + dy;
+        State.dragBall.x = newX;
+        State.dragBall.y = newY;
+        Utils.clampBall(State.dragBall,State.cfg.BOUND);
+        Renderer.draw();
+      } else {
+        State.dragBall.x=pos.x; State.dragBall.y=pos.y;
+        Utils.clampBall(State.dragBall,State.cfg.BOUND);
+        Renderer.draw();
+      }
+      return;
+    }
+    if(State.aimAdjust) Physics.calcAimPath(pos.x,pos.y);
+  },
+  onUp(){
+    State.dragging=false; State.aimAdjust=false; State.dragBall=null; State.dragMoveCircle=false;
+    State.cueMoveAngle = getAngleForBall(State.cueBall);
+    State.targetMoveAngle = getAngleForBall(State.targetBall);
+    Renderer.draw();
+  }
+};
+
+// 控制器 (保持不变)
+const Controller = {
+  switchTable(t){
+    State.currentTable=t; State.cfg=Config[t];
+    document.querySelectorAll('.table-type-btn').forEach(b=>b.classList.remove('active'));
+    document.getElementById(`${t}Btn`).classList.add('active');
+    Renderer.initCanvasSize(); this.reset();
+  },
+  switchMode(m){
+    State.currentMode=m;
+    document.querySelectorAll('.mode-row button').forEach(b=>b.classList.remove('active'));
+    document.getElementById(`${m}Btn`).classList.add('active');
+    if(m === 'hard') this.randomizeBallPositions();
+    Renderer.draw();
+  },
+  randomizeBallPositions(){
+    const bound = State.cfg.BOUND;
+    const ballR = State.cfg.BALL_R;
+    const targetPos = Utils.randomPosInBounds(bound, null, ballR);
+    State.targetBall.x = targetPos.x;
+    State.targetBall.y = targetPos.y;
+    const cuePos = Utils.randomPosInBounds(bound, State.targetBall, ballR);
+    State.cueBall.x = cuePos.x;
+    State.cueBall.y = cuePos.y;
+    Utils.clampBall(State.cueBall, bound);
+    Utils.clampBall(State.targetBall, bound);
+    State.path = [];
+    State.contactPoints = [];
+    State.lastAimPoint = null;
+    Renderer.updateInfo();
+  },
+  toggleAimMode(){
+    const newAimMode = !State.aimMode;
+    if(newAimMode){
+      if(State.assistMoveEnabled){
+        State.assistMoveWasOnBeforeAim = true;
+        State.assistMoveEnabled = false;
+        const btn = document.getElementById('assistMoveBtn');
+        btn.style.background = 'linear-gradient(135deg,#7f8c8d,#566773)';
+        btn.textContent = '辅助移动';
+        Renderer.draw();
+      } else {
+        State.assistMoveWasOnBeforeAim = false;
+      }
+    } else {
+      if(State.assistMoveWasOnBeforeAim){
+        State.assistMoveEnabled = true;
+        const btn = document.getElementById('assistMoveBtn');
+        btn.style.background = 'linear-gradient(135deg,#27ae60,#1e8449)';
+        btn.textContent = '✅ 辅助移动';
+        Renderer.draw();
+      }
+    }
+    State.aimMode = newAimMode;
+    const btn = document.getElementById('modeBtn');
+    if(State.aimMode){
+      btn.textContent = '✅ 手动解球已激活';
+      btn.classList.add('active');
+    } else {
+      btn.textContent = '手动解球';
+      btn.classList.remove('active');
+      State.path = [];
+      State.contactPoints = [];
+      State.lastAimPoint = null;
+      Renderer.draw();
+    }
+  },
+  toggleAssistMove(){
+    if(State.aimMode){
+      Utils.showError('请先关闭手动解球模式');
+      return;
+    }
+    State.assistMoveEnabled = !State.assistMoveEnabled;
+    const btn = document.getElementById('assistMoveBtn');
+    if(State.assistMoveEnabled){
+      btn.style.background = 'linear-gradient(135deg,#27ae60,#1e8449)';
+      btn.textContent = '✅ 辅助移动';
+      State.cueMoveAngle = getAngleForBall(State.cueBall);
+      State.targetMoveAngle = getAngleForBall(State.targetBall);
+    } else {
+      btn.style.background = 'linear-gradient(135deg,#7f8c8d,#566773)';
+      btn.textContent = '辅助移动';
+      State.cueMoveAngle = null;
+      State.targetMoveAngle = null;
+    }
+    Renderer.draw();
+  },
+  reset(){
+    const cfg=State.cfg;
+    State.cueBall={...cfg.initCue, color:colors.cue};
+    State.targetBall={...cfg.initTarget, color:colors.target};
+    State.path=[]; State.contactPoints=[]; State.lastAimPoint=null; State.aimMode=false; State.maxBounce=4;
+    document.getElementById('modeBtn').textContent='手动解球'; document.getElementById('modeBtn').classList.remove('active');
+    document.getElementById('maxBounceSel').value=4;
+    Renderer.draw(); Utils.hideError(); document.getElementById('infoText').innerHTML='点击自动解算或手动画线';
+    State.paths1=[]; State.paths2=[]; State.paths3=[]; State.idx1=0; State.idx2=0; State.idx3=0;
+    State.assistMoveWasOnBeforeAim = false;
+    if(State.assistMoveEnabled){
+      State.cueMoveAngle = getAngleForBall(State.cueBall);
+      State.targetMoveAngle = getAngleForBall(State.targetBall);
+    } else {
+      State.cueMoveAngle = null;
+      State.targetMoveAngle = null;
+    }
+  },
+  bindEvents(){
+    Renderer.canvas.addEventListener('pointerdown',e=>Interaction.onDown(e));
+    Renderer.canvas.addEventListener('pointermove',e=>Interaction.onMove(e));
+    Renderer.canvas.addEventListener('pointerup',()=>Interaction.onUp());
+    Renderer.canvas.addEventListener('pointerleave',()=>Interaction.onUp());
+    ['touchstart','touchmove','touchend'].forEach(ev=>Renderer.canvas.addEventListener(ev,e=>{ e.preventDefault(); if(ev==='touchstart') Interaction.onDown(e); else if(ev==='touchmove') Interaction.onMove(e); else Interaction.onUp(); },{passive:false}));
+    document.getElementById('eightBtn').onclick=()=>this.switchTable('eight');
+    document.getElementById('snookerBtn').onclick=()=>this.switchTable('snooker');
+    document.getElementById('nineBtn').onclick=()=>this.switchTable('nine');
+    document.getElementById('modeBtn').onclick=()=>this.toggleAimMode();
+    document.getElementById('resetBtn').onclick=()=>this.reset();
+    document.getElementById('assistMoveBtn').onclick=()=>this.toggleAssistMove();
+    document.getElementById('auto1Btn').onclick=()=>AutoSolver.solve1();
+    document.getElementById('auto2Btn').onclick=()=>AutoSolver.solve2();
+    document.getElementById('auto3Btn').onclick=()=>AutoSolver.solve3();
+    document.getElementById('starBtn').onclick=()=>this.switchMode('star');
+    document.getElementById('gridBtn').onclick=()=>this.switchMode('grid');
+    document.getElementById('hardBtn').onclick=()=>this.switchMode('hard');
+    document.getElementById('maxBounceSel').onchange=e=>{ State.maxBounce=parseInt(e.target.value); if(State.lastAimPoint) Physics.calcAimPath(State.lastAimPoint.x,State.lastAimPoint.y); };
+  }
+};
+
+function protectAuthorInfo(){
+  const authorDiv=document.getElementById('authorInfo');
+  if(!authorDiv) return;
+  const originalHTML=authorDiv.innerHTML;
+  setInterval(()=>{ if(authorDiv.innerHTML!==originalHTML) authorDiv.innerHTML=originalHTML; },1000);
+}
+window.onload=()=>{ Renderer.init(); Controller.switchTable('eight'); Controller.bindEvents(); Renderer.draw(); protectAuthorInfo(); };
+</script>
+</body>
+</html>
